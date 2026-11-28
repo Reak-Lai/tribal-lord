@@ -19,10 +19,10 @@ canvas { display: block; touch-action: none; }
 <body>
 <canvas id="game" aria-label="阿斑下樓梯 Banban：同人作品，原作 NS-SHAFT／NAGI-P SOFT"></canvas>
 <script>
-// 阿斑下樓梯 Banban v1.8.2（同人作品，原作 NS-SHAFT／NAGI-P SOFT）。單檔腳本，不用模組，file:// 可直接開。
+// 阿斑下樓梯 Banban v1.8.3（同人作品，原作 NS-SHAFT／NAGI-P SOFT）。單檔腳本，不用模組，file:// 可直接開。
 (() => {
 'use strict';
-const VERSION = '阿斑下樓梯 v1.8.2';
+const VERSION = '阿斑下樓梯 v1.8.3';
 const SFX_CREDIT = '音效：www.casper.tw/sound-effects';   // v1.7 規格第 4 節：標題畫面最下方一行小字
 const CREDIT = '同人作品｜原作 NS-SHAFT／NAGI-P SOFT';
 
@@ -58,14 +58,16 @@ const FIRE_MIN = 1;   // 保底：分區點完是 0 塊時，這一段她下方�
 // v1.8 定案（Yi Way 11/22 03:17）著火分區：取代 v1.7.3 的 K = 5–15 與「往下 8 排」。第 n 隻火龍那段（50n 起）分 10 區、每區 5 層
 const FIRE_ZONES = 10, FIRE_ZONE_ROWS = 5, FIRE_PER_ZONE = 3;
 const SPRING_SQ = 0.06, SPRING_ST = 0.20;   // v1.5 第 1 項：彈簧壓縮、伸展各顯示幾秒（只影響畫面）
-const SPRING_EVERY = 3, SPRING_V = 360; // 占比版（Yi Way 11/28 02:58，目標彈簧 13%）：每 3 排 1 塊彈簧（v1.3–v1.8.1 是每 8 排）；踩到往上彈的初速 px/s（GRAV 1100 → 約彈 59 px）
+const SPRING_P = [[100, 0.32], [50, 0.41], [0, 0.26]], SPRING_V = 360, SPRING_AHEAD = 10; // v1.8.3（Yi Way 11/28 20:35／20:47）：拿掉「每 3 排挑 1 排」和「上一排不是彈簧」；每排主平台是一般平台、上下排都不是釘板，就以 SPRING_P 機率變彈簧（可相鄰）。SPRING_AHEAD：主平台先排到第幾排之後（要知道下一排是不是釘板）。v1.8.2 是每 3 排、v1.3–v1.8.1 每 8 排；踩到往上彈的初速 px/s（GRAV 1100 → 約彈 59 px）
 const DT = 1 / 120;
 const AIR = 24, MIN_OV = 6;       // 生成器假設：離開邊緣後最多再往外飄 24 px；落地至少重疊 6 px
-const SPIKE_EVERY = 8, SPIKE_EVERY2 = 7, SPIKE_RAMP = 50;   // 占比版（Yi Way 11/28 02:58，目標釘板 6%）：每 8 排裡剛好 1 塊釘板，第 50 排起每 7 排 1 塊（v1.5–v1.8.1 是 5／4）（區塊從第 50 排重新算）
+const SPIKE_EVERY = 10, SPIKE_EVERY2 = 8, SPIKE_RAMP = 50;   // v1.8.3（企劃定案釘板 5%）：開發用 1000 種子調成每 10 排 1 塊、第 50 排起每 8 排 1 塊
+//   // 占比版（Yi Way 11/28 02:58，目標釘板 6%）：每 8 排裡剛好 1 塊釘板，第 50 排起每 7 排 1 塊（v1.5–v1.8.1 是 5／4）（區塊從第 50 排重新算）
 // v1.7.5 破碎平台與輸送帶（數值 Yi Way 11/21 15:16–15:19；美術 11/22 21:03；比例 21:04：方案 A 提前到第 0 層）
 const BREAK_T = 0.5, BRK_SHAKE = 0.1, BRK_DEBRIS = 0.4;   // 破碎：站上 0.5 秒碎（走開也碎、不能重踩）；站上抖 0.1 秒、碎片落 0.4 秒（只是畫面）
 const BELT_W = 80, BELT_V = 60;   // 輸送帶：寬 80（其他 64）、60 px/s，方向每塊隨機；站在上面水平速度 = 自己走 + 輸送帶
-const CONV_RATES = [[0, 0.50, 0.18]];   // 占比版（Yi Way 11/28 02:58，目標全層 一般 45／破碎 20／彈簧 13／輸送帶 8／傳送 8／釘板 6）：破碎 50%、輸送帶 18%（傳送 TP_RATE 19% 接在後面）；v1.8（Yi Way 11/27 23:06）：所有層共用一段（原本破碎 30%、輸送帶 17%），拿掉 100／200 層兩段（v1.7.5 是 [[200,.14,.10],[100,.12,.08],[0,.08,.06]]）   // [從第幾層起, 破碎, 輸送帶]：每塊一般平台被改抽的機率
+const CONV_RATES = [[0, 0.295, 0.075]];   // v1.8.3（企劃定案占比 破碎 25／輸送帶 5）：開發用 1000 種子調成破碎 29.5%、輸送帶 7.5%（每塊一般平台被改抽的機率）
+const INV_RATE = 0.059;   // v1.8.3 隱形平台：每塊一般平台改抽成隱形的機率（接在破碎、輸送帶、傳送後面）   // 占比版（Yi Way 11/28 02:58，目標全層 一般 45／破碎 20／彈簧 13／輸送帶 8／傳送 8／釘板 6）：破碎 50%、輸送帶 18%（傳送 TP_RATE 19% 接在後面）；v1.8（Yi Way 11/27 23:06）：所有層共用一段（原本破碎 30%、輸送帶 17%），拿掉 100／200 層兩段（v1.7.5 是 [[200,.14,.10],[100,.12,.08],[0,.08,.06]]）   // [從第幾層起, 破碎, 輸送帶]：每塊一般平台被改抽的機率
 
 // ---- 亂數 ----
 function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
@@ -80,16 +82,17 @@ function reachSide(P, Q, d) { const x0 = dropX(P, d); if (x0 === null) return fa
 function reachable(P, Q) { return reachSide(P, Q, 1) || reachSide(P, Q, -1); }
 
 function makeGen(seed, every = DRAGON_EVERY, prepB = PREP_B) { const g = { rng: mulberry32(seed), crng: mulberry32((seed ^ 0x51C00E) >>> 0), every, prepB, n: 0, prev: { x: (W - PLAT_W) / 2, type: 'normal' }, queue: [], spikeAt: 1, fallbacks: 0,
-  mains: [{ x: (W - PLAT_W) / 2, type: 'normal' }], rows: [[{ x: (W - PLAT_W) / 2, type: 'normal' }]], springBlocks: 0, out: 0 }; convRow(g, 0, g.rows[0]); return g; }   // v1.7.5：第 0 排（起點）也照 0–99 層的比例改抽
+  mains: [{ x: (W - PLAT_W) / 2, type: 'normal' }], rows: [[{ x: (W - PLAT_W) / 2, type: 'normal' }]], springNext: 1, springCand: 0, out: 0 }; convRow(g, 0, g.rows[0]); return g; }   // v1.8.3（Yi Way 02:14）：第 0 排仍呼叫 convRow，但裡面不改抽，開局固定一般平台
 // v1.7.5：一排排好後，把裡面的一般平台改抽成破碎或輸送帶。用另一串亂數 crng，不動 rng（原本的排法、釘板、彈簧都不變）；不加塊、x 不變。
-// 每排最多改 1 塊；單塊排不改破碎；輸送帶寬 80 要在畫面內、跟同排另一塊隔 ≥ 60 才成立，不然維持一般（不改抽破碎）。
+// v1.8.3（企劃 22:55）：每排改幾塊不限、單塊排也可以改破碎／傳送；輸送帶寬 80 要在畫面內、跟同排另一塊隔 ≥ 60 才成立，不然維持一般。
 // 生成器裡的 w 不改（路線檢查、亂數次數照舊），寬 80 記在 beltW，上場時才套。g.conv 記數（測試、量測用）
 function convRow(g, r, row) {
-  const [, br, be] = CONV_RATES.find(([lo]) => r >= lo), st = g.conv || (g.conv = { cand: 0, br: 0, be: 0, tp: 0, skipBelt: 0, skipLone: 0, skipCap: 0, skipSpikeRow: 0 }), hits = [];
-  for (const p of row) { if (p.type !== 'normal') continue; st.cand++; const u = g.crng(); if (u < br) hits.push([p, 'break']); else if (u < br + be) hits.push([p, 'belt']); else if (u < br + be + TP_RATE) hits.push([p, 'teleport']); }   // 傳送（Yi Way 11/28 02:58）：跟破碎同一套公平規則
-  while (hits.length > 1) { hits.splice(Math.floor(g.crng() * hits.length), 1); st.skipCap++; }   // 同一排抽中 2 塊：隨機留 1 塊
+  if (r === 0) return row;   // v1.8.3（Yi Way 02:14）：開局那塊固定一般平台，不改抽
+  const [, br, be] = CONV_RATES.find(([lo]) => r >= lo), st = g.conv || (g.conv = { cand: 0, br: 0, be: 0, tp: 0, inv: 0, skipBelt: 0, skipLone: 0, skipCap: 0, skipSpikeRow: 0 }), hits = [];
+  for (const p of row) { if (p.type !== 'normal') continue; st.cand++; const u = g.crng(); if (u < br) hits.push([p, 'break']); else if (u < br + be) hits.push([p, 'belt']); else if (u < br + be + TP_RATE) hits.push([p, 'teleport']); else if (u < br + be + TP_RATE + INV_RATE) hits.push([p, 'invisible']); }   // 傳送（Yi Way 11/28 02:58）：跟破碎同一套公平規則
   for (const [p, k] of hits) {
-    if (k === 'break' || k === 'teleport') { if (row.length === 1) st.skipLone++; else if (!row.some(q => q !== p && (q.type === 'normal' || q.type === 'spring' || q.type === 'belt'))) st.skipSpikeRow++; else { p.type = k; if (k === 'break') st.br++; else st.tp++; } }   // v1.8 公平規則：改了會讓這排沒有穩定平台（一般／彈簧／輸送帶）就不改
+    if (k === 'break' || k === 'teleport') { p.type = k; if (k === 'break') st.br++; else st.tp++; }   // v1.8.3（企劃 22:55）：拿掉公平規則與每排 1 塊上限，破碎／傳送可以占整排
+    else if (k === 'invisible') { p.type = 'invisible'; st.inv++; }   // v1.8.3 隱形：跟一般平台一樣能站（看不見）
     else if (beltFits(row, p)) { p.type = 'belt'; p.dir = g.crng() < 0.5 ? -1 : 1; p.beltW = BELT_W; st.be++; }
     else st.skipBelt++;
   }
@@ -149,13 +152,11 @@ function exitPlan(rowAt, X, i) {   // 回傳 { d, xt }：往 d 走到 xt 放手�
 }
 function rowAtOf(g) { return j => g.rows[j] || (g.mains[j] && [g.mains[j]]); }
 function ensureMains(g, n) {
-  while (g.mains.length <= n + SPRING_EVERY + 2) g.mains.push(nextMain(g));
-  // 彈簧：每 8 排挑 1 排，那排主平台是一般平台、上下排都不是釘板、上一排不是彈簧
-  while ((g.springBlocks + 1) * SPRING_EVERY + 1 < g.mains.length && g.springBlocks * SPRING_EVERY + 1 <= n + 5) {
-    const b0 = g.springBlocks * SPRING_EVERY + 1, M = g.mains, ok = [];
-    for (let i = b0; i < b0 + SPRING_EVERY; i++) if (M[i].type === 'normal' && M[i - 1].type !== 'spike' && M[i + 1].type !== 'spike' && M[i - 1].type !== 'spring' && i > 1) ok.push(i);
-    if (ok.length) M[ok[Math.floor(g.rng() * ok.length)]].type = 'spring'; else g.fallbacks++;
-    g.springBlocks++;
+  while (g.mains.length <= n + SPRING_AHEAD) g.mains.push(nextMain(g));
+  // 彈簧（v1.8.3）：主平台一排一排看，是一般平台、上下排都不是釘板，就以 SPRING_P 機率變彈簧；不再分區塊、可以相鄰
+  while (g.springNext + 1 < g.mains.length && g.springNext <= n + 5) {
+    const i = g.springNext++, M = g.mains;
+    if (i > 1 && M[i].type === 'normal' && M[i - 1].type !== 'spike' && M[i + 1].type !== 'spike') { g.springCand++; if (g.rng() < SPRING_P.find(([lo]) => i >= lo)[1]) M[i].type = 'spring'; }
   }
 }
 // 第 r 排：主平台 + 40% 機率多一塊一般平台。多的那塊自己要有路，也不能讓上面幾排的平台變成沒路
@@ -345,7 +346,7 @@ function fill() { while (lastY < H + GAP * FILL_FIRE) { rowN++; while (gen.out <
 function newGame(s) {
   seed = s !== undefined ? s >>> 0 : nextSeed !== null ? nextSeed : (Math.random() * 2 ** 32) >>> 0; nextSeed = null;
   gen = makeGen(seed); frng = fireRngOf(seed); rampOf(seed); tele = null; trng = mulberry32((seed ^ 0x7E1E90) >>> 0); nextId = 0; rowN = 0; lastLand = null; dragon = null; leaving = null; perchSide = (seed + 1) & 1 ? 1 : -1; dragonDone = 0; dragonLog = []; evLog = []; balls = []; lastY = 240; mileDone = 0; banner = null; newRec = false;
-  const q0 = gen.rows[0][0];   // v1.7.5：起點那塊也可能是輸送帶（單塊排不會是破碎；真的是破碎就從開局算 0.5 秒）
+  const q0 = gen.rows[0][0];   // v1.8.3（Yi Way 02:14）：開局那塊固定一般平台
   plats = [{ x: q0.x, w: q0.beltW || PLAT_W, y: lastY, py: lastY, type: q0.type, dir: q0.dir || 0, id: 0, row: 0, visited: true, breakAt: q0.type === 'break' ? clock : undefined }];
   fill();
   player = { x: W / 2 - PW / 2, y: lastY - GAP * 0 - PH, vy: 0, on: plats[0], ignore: null };
@@ -370,7 +371,7 @@ function spikeHit() { if (invuln <= 0) { hurt(DMG); invuln = HURT_INVULN; sfx('s
 // 踩上（不在閃爍中）→ 從當前層 ±TP_RANGE 層內、到達那一刻還在畫面內又離頂刺夠遠的平台隨機挑 1 塊（著火的也可以；不挑傳送、已碎、已開始碎的）→ 原平台馬上變一般平台
 // 特效 TP_T 秒（美術 B：脈動＋光柱）：這段時間她不受操作、不受物理、不扣血、不掉落、不撞頂刺；畫面照常捲動。到了就當作「落在」目的地（照那塊平台的效果：釘板／火焰扣血、彈簧彈、破碎開始倒數、輸送帶推）
 // 傳送後不給無敵、不閃爍。±TP_RANGE 內沒有能去的平台：不傳送，照一般平台站著，那塊仍是傳送平台（下次踩上再試）
-const TP_RATE = 0.19, TP_RANGE = 5, TP_T = 19 / 30, TP_GO = 11 / 30, TP_IN = 14 / 30, TP_CEIL = GAP;   // Yi Way 11/28 02:59：美術 B 原樣 20 格（第 0–19 格、每格 1/30 秒），特效＝凍結時間 1.6 → 19/30 ≈ 0.63 秒。TP_GO：第 11 格光柱已離開原平台；TP_IN：第 14 格光柱落到目的地；TP_CEIL：到達時平台頂離頂刺至少要幾 px
+const TP_RATE = 0.142, TP_RANGE = 3, TP_T = 19 / 30, TP_GO = 11 / 30, TP_IN = 14 / 30, TP_CEIL = GAP;   // Yi Way 11/28 02:59：美術 B 原樣 20 格（第 0–19 格、每格 1/30 秒），特效＝凍結時間 1.6 → 19/30 ≈ 0.63 秒。TP_GO：第 11 格光柱已離開原平台；TP_IN：第 14 格光柱落到目的地；TP_CEIL：到達時平台頂離頂刺至少要幾 px
 function teleDest(src) {
   const sp = scrollSpeed();
   const ok = plats.filter(q => q !== src && !q.broken && q.breakAt === undefined && q.type !== 'teleport' && Math.abs(q.row - src.row) <= TP_RANGE && (() => { const y = q.y - sp * TP_T; return y - PH >= CEIL_Y + TP_CEIL && y <= H - PLAT_H; })());
@@ -1341,6 +1342,7 @@ function drawPlat(p) {
       const a = p.breakAt !== undefined ? clock - p.breakAt : -1, st = a < 0 ? 0 : 1 + Math.min(2, Math.floor(a / (BREAK_T / 3) + 1e-9));
       blit(st ? BRK_IMG[st] : IMG['plat' + n], p.x + (a >= 0 && a < BRK_SHAKE ? (Math.floor(a * 60) % 2 ? 1 : -1) : 0), p.y + (st === 3 ? 1 : 0)); }
     else if (p.type === 'belt') blit(beltImg(Math.floor(clock * BELT_V / 2), p.dir < 0), p.x, p.y, 2);   // v1.7.5 輸送帶：紋路照帶速走
+    else if (p.type === 'invisible') { ctx.fillStyle = 'rgba(127,222,211,0.22)'; ctx.fillRect(snap(p.x + 1), snap(p.y), 62, 1); ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(snap(p.x), snap(p.y + 1), 64, 2); ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(snap(p.x + 2), snap(p.y + 12), 62, 2); }   // v1.8.3 隱形平台（Yi Way 11/28 20:49 美術 B，/workspace/share/v183-invisible/mock.js）：頂邊淡青綠線＋淡反光＋底下影子；判定跟一般平台一樣 64×12
     else blit((tele && tele.src === p && tpPlatImg()) || IMG['plat' + n], p.x, p.y);   // v1.8.1：傳送平台沒踩過＝一般平台同一張圖；傳送時原平台脈動
     if (p.igniteAt && clock >= p.igniteAt) { ctx.fillStyle = 'rgba(255,250,235,0.9)'; ctx.fillRect(snap(p.x), snap(p.y), pw(p), PLAT_H); }   // 點燃瞬間閃白 0.1 秒
   }
@@ -1487,7 +1489,7 @@ window.__stairs = {
     return { sr, gain, comp, rows, seqPeak: peakOf(seq), seqPeak_dBFS: peakOf(seq) > 0 ? 20 * Math.log10(peakOf(seq)) : -Infinity, pcm16b64: btoa(bin), samples: L.length };
   },
 
-  C: { TP_RATE, TP_RANGE, TP_T, TP_GO, TP_IN, TP_CEIL, W, H, HUD_H, CEIL_Y, PW, PH, PLAT_W, PLAT_H, GAP, FILL_LAND, FILL_FIRE, MAX_LIFE, START_LIFE, DMG, MOVE, GRAV, MAX_FALL, SCROLL0, SCROLL_MAX, RAMP_FIXED, RAMP_CYCLE, RAMP_STEP, RAMP_LO, RAMP_HI, CEIL_INVULN: HURT_INVULN, HURT_INVULN, CEIL_PUSH, ROW2_P, ROW2_GAP, SPRING_EVERY, SPRING_V, PLAT_W2, DRAGON_EVERY, DRAGON_T, D_TIN, DRAGON_ROW2_P, PREP_A, PREP_B, DT, AIR, MIN_OV, FIRE_MIN, FIRE_ZONES, FIRE_ZONE_ROWS, FIRE_PER_ZONE, D_EXIT, D_STAY, D_TURN, D_FLY, D_FLIP_DX, MILE_EVERY, BEST_KEY, BREAK_T, BELT_W, BELT_V, CONV_RATES },
+  C: { INV_RATE, SPRING_P, TP_RATE, TP_RANGE, TP_T, TP_GO, TP_IN, TP_CEIL, W, H, HUD_H, CEIL_Y, PW, PH, PLAT_W, PLAT_H, GAP, FILL_LAND, FILL_FIRE, MAX_LIFE, START_LIFE, DMG, MOVE, GRAV, MAX_FALL, SCROLL0, SCROLL_MAX, RAMP_FIXED, RAMP_CYCLE, RAMP_STEP, RAMP_LO, RAMP_HI, CEIL_INVULN: HURT_INVULN, HURT_INVULN, CEIL_PUSH, ROW2_P, ROW2_GAP, SPRING_V, PLAT_W2, DRAGON_EVERY, DRAGON_T, D_TIN, DRAGON_ROW2_P, PREP_A, PREP_B, DT, AIR, MIN_OV, FIRE_MIN, FIRE_ZONES, FIRE_ZONE_ROWS, FIRE_PER_ZONE, D_EXIT, D_STAY, D_TURN, D_FLY, D_FLIP_DX, MILE_EVERY, BEST_KEY, BREAK_T, BELT_W, BELT_V, CONV_RATES },
   state: () => ({ tele: tele && { t: clock - tele.t0, src: tele.src.id, dst: tele.dst.id, dstRow: tele.dst.row, dstType: tele.dst.type }, clock, mode, life, healDue, floors, invuln, overReason, seed, games, scroll: scrollSpeed(), dir: inputDir(), ptrs: ptrs.size, lastLand: lastLand ? lastLand.id : null, dragon: dragon && { n: dragon.n, side: dragon.side, t: clock - dragon.t0, tIn: dragon.tIn, K: dragon.ev.K, nb: dragon.nb, zones: dragon.ev.zones || null, off: dragon.ev.off || 0, colTop: dragon.ev.colTop || 0 }, leaving: leaving && { side: leaving.side, t: clock - leaving.t0 }, best, newRec, bestBefore, banner: banner && { n: banner.n, t: clock - banner.t0 }, mileDone, dragonLog: dragonLog.slice(), evLog: evLog.map(e => ({ ...e })), evK: dragon ? dragon.ev.K : 0, evFires: dragon ? dragon.ev.fires.length : null,
     player: player && { x: player.x, y: player.y, vy: player.vy, on: player.on ? player.on.id : null, onType: player.on ? player.on.type : null },
     plats: plats.map(p => ({ id: p.id, row: p.row, x: p.x, w: pw(p), y: p.y, type: p.type, dir: p.dir || 0, breakAt: p.breakAt, broken: p.broken || 0, visited: p.visited, igniteAt: p.igniteAt || 0, lit: p.lit || 0, how: p.how || '', fb: !!(p.src && p.src.fb), grp: (p.igniteAt || p.lit) && p.src ? p.src.grp || '' : '' })) }),
