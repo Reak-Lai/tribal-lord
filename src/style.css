@@ -1,8 +1,0 @@
-html, body { margin: 0; height: 100%; background: #0b0d12; overflow: hidden; }
-body {
-  display: flex; align-items: center; justify-content: center;
-  touch-action: none; -webkit-user-select: none; user-select: none;
-  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
-  overscroll-behavior: none;
-}
-canvas { display: block; touch-action: none; }

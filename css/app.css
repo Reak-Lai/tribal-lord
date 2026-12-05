@@ -1,0 +1,353 @@
+/* 遊戲 2 第 1 週：主畫面 v3.2 版面＋可拖移城市層。彈窗沿用 wireframes.css。 */
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; background: var(--grey-05); }
+body { overscroll-behavior: none; }
+
+.stage {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--map-bg);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.world { position: absolute; inset: 0; }
+.stage.modal-open .world { filter: blur(6px); }
+
+/* —— 城市層（可拖移） —— */
+.city-viewport {
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  /* 往下多伸 7px 到原木底板後面：原木上緣（約 6px）是透明的，露出的是地圖而不是舞台底色 */
+  bottom: calc(var(--nav-h) - 7px);
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+}
+.city-layer {
+  position: absolute;
+  left: 0; top: 0;
+  background: none;
+  will-change: transform;
+}
+/* 最外圈平鋪底，對應 README-bg：512@2x → 256 CSS px，向外延伸以免邊框淡出後露硬邊 */
+.city-layer::before {
+  content: '';
+  position: absolute;
+  inset: -2000px;
+  background: url(../art/bg/bg_outer_tile.webp) 0 0 / 256px 256px;
+  z-index: -1;
+}
+.bg-frame {
+  position: absolute;
+  left: 0; top: 0;
+  width: 680px; height: 1340px;
+  background: url(../art/bg/bg_outer_frame.webp) 0 0 / 680px 1340px no-repeat;
+  pointer-events: none;
+  z-index: 1;
+}
+.map-content {
+  position: absolute;
+  z-index: 2;
+  background: url(../art/bg/bg_city.webp) 0 0 / 520px 900px no-repeat;
+}
+/* 灰盒佔位裝飾已由城市地面圖取代 */
+.city-layer .path-svg, .cliff-band, .blob, .map-label, .flag { display: none !important; }
+.cliff-band {
+  position: absolute; left: -400px; right: -400px; top: 78px; height: 52px;
+  background: #e0e0e0;
+  clip-path: polygon(0 40%, 30% 10%, 60% 20%, 100% 0, 100% 70%, 60% 100%, 30% 80%, 0 100%);
+}
+.flag { position: absolute; left: 352px; top: 86px; width: 3px; height: 104px; }
+.flag .flag-pole { position: absolute; left: 0; top: 0; width: 3px; height: 104px; background: var(--grey-60); }
+.flag .flag-cloth { position: absolute; left: 3px; top: 4px; width: 30px; height: 18px; background: var(--grey-60); }
+
+.slot {
+  position: absolute;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.slot .shape { position: relative; background: var(--grey-40); border-radius: 3px; }
+.shape.is-quarry { width: 60px; height: 38px; }
+.shape.is-town { width: 100px; height: 42px; border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 40%, #c4c4c4 0 28%, #d0d0d0 29% 55%, #c8c8c8 56%); }
+.shape.is-storage { width: 72px; height: 24px; border-bottom: 3px solid var(--grey-60); }
+.shape.is-lumber { width: 60px; height: 30px;
+  background: repeating-linear-gradient(to bottom, #b3b3b3 0 8px, #d0d0d0 8px 10px); }
+.shape.is-house { width: 30px; height: 24px; }
+.shape.is-farm { width: 80px; height: 44px;
+  background: repeating-linear-gradient(to bottom, #b3b3b3 0 9px, #d0d0d0 9px 11px); }
+.slot .shape .bld { display: none; }
+.slot.is-built .shape {
+  /* 佈局高度維持灰盒佔位，名牌才不會因圖變高而下移壓到鄰棟倒數 */
+  background: none; border: 0; border-radius: 0;
+  overflow: visible;
+}
+.slot.is-built .shape .bld {
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: var(--sw);
+  height: var(--sw);
+  transform: translateX(-50%);
+}
+.slot .tag {
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  text-align: center;
+  line-height: 1.3;
+  transform: translateX(var(--dx, 0px));
+}
+.slot .tag .name, .slot .tag .sub {
+  display: block;
+  white-space: nowrap;
+  color: var(--grey-90);
+  text-shadow:
+    0 0 2px #fff, 1px 0 0 #fff, -1px 0 0 #fff, 0 1px 0 #fff, 0 -1px 0 #fff,
+    1px 1px 0 #fff, -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff;
+}
+.slot .tag .name { font-size: 12px; font-weight: 700; }
+.slot .tag .sub { font-size: 11px; }
+.slot .float-timer {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform: translate(calc(-50% + var(--dx, 0px)), -4px);
+}
+.pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 20px; padding: 0 8px; border-radius: 10px;
+  background: var(--grey-70); color: var(--white);
+  font-size: 11px; font-weight: 700; white-space: nowrap;
+}
+.pill svg, .q-time svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+
+/* —— 固定 UI —— */
+.hud {
+  position: absolute; left: 0; right: 0; top: 0; height: 74px;
+  display: flex; align-items: center; gap: 6px; padding: 0 6px 0 8px;
+  pointer-events: none; z-index: 4;
+}
+.hud > * { pointer-events: auto; }
+.avatar-btn {
+  position: relative; flex: none; width: 58px; height: 58px; padding: 0; border: 0; border-radius: 50%;
+  background: none; cursor: pointer;
+}
+/* 疊序（HUD 美術）：底盤 → 頭像（圓裁）→ 框。頭像圓裁直徑 43.5 略大於框洞 39.5，邊緣被框蓋住。 */
+.avatar-btn::before {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 43.5px; height: 43.5px; margin: -21.75px 0 0 -21.75px;
+  border-radius: 50%;
+  background: url(../art/ui/ui_lord_portrait_128.webp) 50% 0 / 51.5px 51.5px no-repeat, url(../art/ui/ui_portrait_back_108.webp) 0 0 / 100% 100% no-repeat;
+}
+.avatar-btn::after {
+  content: ''; position: absolute; inset: 0;
+  background: url(../art/ui/ui_portrait_frame_144.webp) 0 0 / 58px 58px no-repeat;
+}
+.res-wrap { flex: 1; min-width: 0; position: relative; align-self: center; }
+.res-bar {
+  height: 42px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 4px; align-items: center;
+  padding: 0;
+  /* 版面內縮 24（繩結約佔 22），繪圖仍照九宮格 32，讓寬字型的「103.0K」放得下 */
+  border: solid transparent; border-width: 10px 24px;
+  border-image: url(../art/ui/ui_resbar_9slice.webp) 20 64 20 64 fill / 10px 32px 10px 32px stretch;
+  color: #F6E7C6; text-shadow: 0 1px 0 #241607;
+  cursor: pointer;
+}
+.res-item {
+  min-width: 0; text-align: center;
+  font-size: 12px; font-weight: 700; line-height: 18px;
+  white-space: nowrap; overflow: visible; text-overflow: clip;
+  word-spacing: -0.5em; /* 名稱收成 0 寬後，名稱與數字間的空白也一併收掉 */
+}
+/* 圖示用 ::before；名稱（木／石／糧）留在文字裡給讀屏與測試，視覺上收成 0 寬。 */
+.res-item::before {
+  content: ''; display: inline-block; width: 16px; height: 16px; margin: -3px 0; vertical-align: middle;
+  background: no-repeat 50% 50% / contain;
+}
+#res-wood::before { background-image: url(../art/ui/icon_wood_64.webp); }
+#res-stone::before { background-image: url(../art/ui/icon_stone_64.webp); }
+#res-food::before { background-image: url(../art/ui/icon_food_64.webp); }
+.res-name { display: inline-block; width: 0; height: 0; overflow: hidden; font-size: 0; letter-spacing: 0; vertical-align: top; }
+.res-item.is-warn { color: #FFC24A; }
+.res-item.is-full { color: #FF8A6B; }
+.res-sheet {
+  position: absolute; left: -64px; right: 0; top: calc(100% + 6px);
+  padding: 10px 36px 10px 12px; border-radius: 10px;
+  background: var(--grey-80); color: var(--white);
+}
+.res-sheet-close {
+  position: absolute; top: 2px; right: 2px; width: 28px; height: 28px;
+  border: 0; background: none; color: var(--white); font-size: 18px; line-height: 28px; cursor: pointer;
+}
+.res-sheet-row {
+  font-size: 12px; font-weight: 700; line-height: 22px;
+  white-space: nowrap; overflow: visible; text-overflow: clip;
+}
+.era-tag {
+  position: absolute; left: 2px; top: 64px; z-index: 3;
+  width: 88px; height: 30px; padding: 2px 0 0;
+  background: url(../art/ui/ui_era_plate.webp) 0 0 / 100% 100% no-repeat;
+  color: #F6E7C6; text-shadow: 0 1px 0 #241607;
+  font-size: 11px; font-weight: 700; white-space: nowrap; display: flex; align-items: center; justify-content: center;
+}
+.queue {
+  position: absolute; left: 8px; top: 96px; width: calc(100% / 3 + 22px); height: calc(50% - 96px); z-index: 3;
+  display: flex; align-items: center; pointer-events: none;
+}
+.q-panel {
+  flex: 1; min-width: 0; align-self: stretch; overflow-y: auto; pointer-events: auto;
+  padding: 4px 6px 0 0; background: none; color: var(--grey-90);
+}
+.q-head {
+  font-size: 12px; font-weight: 700; line-height: 16px; margin-bottom: 6px; color: var(--grey-90);
+  text-shadow:
+    0 0 2px #fff, 1px 0 0 #fff, -1px 0 0 #fff, 0 1px 0 #fff, 0 -1px 0 #fff,
+    1px 1px 0 #fff, -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff;
+}
+.q-row {
+  min-height: 56px; margin-bottom: 6px; padding: 10px 12px;
+  border: 0 solid transparent;
+  border-image: url(../art/ui/ui_queue_row.webp) 28 32 28 32 fill / 14px 16px 14px 16px stretch;
+  color: #F6E7C6; text-shadow: 0 1px 0 #241607;
+  display: flex; flex-direction: column; justify-content: center; gap: 3px;
+}
+.q-row.is-empty { border-image: url(../art/ui/ui_queue_row_empty.webp) 16 fill / 8px stretch; }
+.q-name { font-size: 12px; font-weight: 700; line-height: 16px; overflow-wrap: anywhere; }
+.q-time { font-size: 13px; line-height: 16px; display: flex; align-items: center; gap: 4px; }
+.q-hammer { flex: none; width: 16px; height: 16px; }
+.q-toggle {
+  flex: none; width: 22px; height: 48px; pointer-events: auto; cursor: pointer;
+  padding: 0; border: 0; background: url(../art/ui/ui_queue_toggle_44x96.webp) 0 0 / 100% 100% no-repeat;
+  display: flex; align-items: center; justify-content: center;
+}
+.q-toggle img { width: 10px; height: 14px; }
+.q-badge { display: none; }
+.queue.is-collapsed { left: 0; width: auto; }
+.queue.is-collapsed .q-panel { display: none; }
+.queue.is-collapsed .q-toggle img { transform: scaleX(-1); }
+.queue.is-collapsed .q-badge {
+  display: block; margin-left: 6px; padding: 4px 8px; border-radius: 10px; pointer-events: auto;
+  background: var(--grey-80); color: var(--white); font-size: 11px; font-weight: 700; white-space: nowrap;
+}
+.nav {
+  position: absolute; left: 0; right: 0; bottom: 0; height: var(--nav-h);
+  display: flex; z-index: 3;
+  /* 原木底緣約 4.5px 是透明，下面補一條與原木底色相近的深褐，避免露出舞台底色（待跟美術確認） */
+  background: url(../art/ui/ui_tabbar_bg.webp) 0 0 / 100% 100% no-repeat, linear-gradient(#2F1B0C, #2F1B0C) 0 100% / 100% 5px no-repeat;
+}
+.nav-tab {
+  position: relative; flex: 1; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px;
+  background: none; color: #D8C7A0; font-size: 13px;
+}
+/* 分頁板固定 164×46、上緣距 5，水平置中在各半邊；內容疊在板上 */
+.nav-tab::before {
+  content: ''; position: absolute; left: 50%; top: 5px; width: 164px; height: 46px; margin-left: -82px;
+  background: url(../art/ui/ui_tab_inactive.webp) 0 0 / 100% 100% no-repeat;
+}
+.nav-tab.is-active::before { background-image: url(../art/ui/ui_tab_active.webp); }
+.nav-tab.is-active { color: #2E1D09; font-weight: 700; }
+.nav-tab > * { position: relative; }
+.nav-tab .tab-ico { width: 24px; height: 24px; flex: none; }
+.nav-tab .lock { width: 11px; height: 11px; margin-right: 3px; vertical-align: -1px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.dev-bar { position: absolute; right: 8px; top: 96px; z-index: 3; }
+.dev-bar button { height: 26px; padding: 0 10px; border-radius: 13px; background: #7a3; color: #fff; font-size: 11px; font-weight: 700; cursor: pointer; }
+
+/* —— 彈窗：置中，高度跟著內容走，上限 520（G1／t1071u） —— */
+.stage .dim-overlay { position: absolute; inset: 0; z-index: 5; background: var(--overlay); touch-action: none; }
+.stage .popup {
+  left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  height: auto;
+  max-height: min(var(--popup-h), calc(100% - 16px));
+}
+.stage .popup-scroll-wrap {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.stage .popup-scroll {
+  height: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.save-hint {
+  position: absolute;
+  left: 8px; right: 8px; bottom: 64px;
+  z-index: 4;
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--grey-80);
+  color: var(--white);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.save-hint .save-hint-text { flex: 1; min-width: 0; }
+.save-hint .save-hint-close {
+  flex: none; width: 28px; height: 28px; border-radius: 14px;
+  color: var(--white); font-size: 16px; cursor: pointer;
+}
+.popup-scroll { touch-action: pan-y; overscroll-behavior: contain; }
+.popup-close { cursor: pointer; }
+.tab { cursor: pointer; }
+.main-btn:not(.is-disabled) { cursor: pointer; }
+.data-row .row-value.is-short, .data-row .row-value .is-short { color: var(--danger); }
+.cost-row .short-by { color: var(--danger); font-weight: 400; margin-left: 4px; }
+
+/* 設定 */
+.set-body { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; }
+.set-body h3 { font-size: 13px; font-weight: 700; margin-top: 4px; }
+.set-body textarea {
+  width: 100%; height: 76px; resize: none;
+  border: 1px solid var(--grey-30); border-radius: 6px; padding: 6px 8px;
+  font: 11px/1.4 ui-monospace, monospace; color: var(--grey-90); background: var(--grey-05);
+  user-select: text; -webkit-user-select: text;
+}
+.set-body .set-btn {
+  height: 36px; border-radius: 8px; background: var(--grey-80); color: var(--white);
+  font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.set-msg { font-size: 12px; min-height: 16px; line-height: 1.4; }
+.set-msg.is-error { color: var(--danger); }
+.set-msg.is-ok { color: #2e7d32; }
+.set-ver { margin-top: 16px; font-size: 11px; color: var(--grey-60); font-weight: 400; }
+
+/* F4 提示 */
+.toast {
+  position: absolute; left: 50%; bottom: 112px; transform: translateX(-50%); z-index: 4;
+  max-width: calc(100% - 24px); padding: 8px 14px; border-radius: 16px;
+  background: var(--grey-80); color: var(--white); font-size: 13px; line-height: 1.4; text-align: center;
+  pointer-events: none;
+}
+
+/* F1 統一字級：標題 16、分區小標 12、內文與數值 13（數值加粗）、持有量與說明 11 淺色；每列約 24 */
+:root {
+  --font: "Noto Sans CJK TC", "Noto Sans CJK", "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif;
+  --illust-h: 72px;
+}
+.stage .data-row {
+  height: auto; min-height: 24px; padding: 3px 12px; gap: 12px;
+  font-size: 13px; line-height: 18px; flex-wrap: nowrap;
+}
+.stage .data-row .row-label { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.stage .data-row .row-value {
+  flex: 1 1 auto; min-width: 0; margin-left: auto; font-size: 13px; text-align: right;
+  display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; column-gap: 6px;
+}
+.stage .holding, .stage .data-row .row-value .holding { font-size: 11px; font-weight: 400; color: var(--grey-50); }
+.stage .cost-row.is-short .holding { color: var(--danger); }
+.stage .cost-row .short-by { font-size: 11px; margin-left: 0; }
+.stage .section-header { height: auto; min-height: 24px; padding: 3px 12px; font-size: 12px; line-height: 18px; }
+.stage .note-row { height: auto; min-height: 24px; padding: 3px 12px; font-size: 11px; line-height: 16px; }
+.stage .level-line { font-size: 13px; }
+.stage .labor-assign, .stage .labor-live-output { font-size: 13px; }
