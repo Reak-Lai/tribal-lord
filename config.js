@@ -1,7 +1,7 @@
 // 遊戲 2 第 1 週設定表。所有成本與起始資源都是暫定值（規格 §4、§5.3），之後會調。
 // 時間、產量、容量公式見規格 §4／§5.1／§5.2。
 window.CONFIG = {
-  VERSION: 'v0.1.7', // 與 git tag 一致（F9）
+  VERSION: 'v0.1.9', // 與 git tag 一致（F9）
   SAVE_KEY: 'game2_save_v1',
   SAVE_BACKUP_KEY: 'game2_save_v1_bak',
   SAVE_NOTICE_KEY: 'game2_save_v1_notice',
@@ -47,7 +47,7 @@ window.CONFIG = {
   TOAST_MS: 2500, // F4：「世界地圖尚未開放」顯示秒數，已定案 2.5 秒
   DRAG_THRESHOLD: 8,
 
-  // 建築美術顯示（不影響數值）。s1=Lv1–3、s2=Lv4–6、s3=Lv7–8；Lv0 仍用佔位塊。
+  // 建築美術顯示（不影響數值）。s0=Lv0 待建地基（5 棟共用 bld_plot_s0）、s1=Lv1–3、s2=Lv4–6、s3=Lv7–8。
   // 1.0 對應 80 CSS px 的方形畫布；比例依美術建議。一律用 512 @2x 轉成的 WebP。
   BLD_BASE: 80,
   BLD_SCALE: { town: 1, storage: 0.85, lumber: 0.8, quarry: 0.8, farm: 0.8, house: 0.6 },

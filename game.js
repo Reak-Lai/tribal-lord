@@ -166,7 +166,7 @@
     return (sec / 60) + ' 分';
   }
   const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const HAMMER = '<svg viewBox="0 0 12 12"><path d="M2 10l5-5M6 2l4 4M5 3l3-1 2 2-1 3"/></svg>';
+  const HAMMER = '<img src="art/ui/icon_queue_hammer_32.webp" alt="">';
   const Q_HAMMER = '<img class="q-hammer" src="art/ui/icon_queue_hammer_32.webp" alt="">';
   const timerSpan = (endTs) => '<span data-end="' + endTs + '">' + fmtLeft(endTs - now()) + '</span>';
 
@@ -245,20 +245,36 @@
     off = clampOff({ x: drag.ox + dx, y: drag.oy + dy });
     applyOff();
   });
+  // 觸控在 pointerup 之後會補發 click。若此時選單已開，click 會落到關閉鈕或「建造」。
+  // 打開後先吞掉下一次 click；若瀏覽器沒補發（例如部分 WebKit），下一次 pointerdown 就取消。
+  let swallowClick = false;
+  document.addEventListener('click', (e) => {
+    if (!swallowClick) return;
+    swallowClick = false;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
+  document.addEventListener('pointerdown', () => { swallowClick = false; }, true);
   function endDrag(e, cancelled) {
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag; drag = null;
-    if (!cancelled && !d.moved && d.slot) openPopup(d.slot);
+    if (!cancelled && !d.moved && d.slot) {
+      swallowClick = true;
+      openPopup(d.slot);
+    }
   }
   viewport.addEventListener('pointerup', (e) => endDrag(e, false));
   viewport.addEventListener('pointercancel', (e) => endDrag(e, true));
 
   // —— 主畫面 ——
   function bldStage(lv) { return lv <= 0 ? 0 : lv <= 3 ? 1 : lv <= 6 ? 2 : 3; }
+  // Lv0 五棟共用待建地基 bld_plot_s0，大小照各自 BLD_SCALE；升到 Lv1 換成各自的 s1。
   function bldSrc(id, lv) {
     const st = bldStage(lv);
-    return st ? 'art/buildings/bld_' + C.BLD_FILE[id] + '_s' + st + '.webp' : '';
+    return st ? 'art/buildings/bld_' + C.BLD_FILE[id] + '_s' + st + '.webp' : 'art/buildings/bld_plot_s0.webp';
   }
+  // 建築選單插圖：Lv0 用 _lv0（主城沒有 Lv0），其餘用階段 1 成品。
+  const illustSrc = (id, lv) => 'art/ui/illust_bld_' + C.BLD_FILE[id] + (lv === 0 && id !== 'town' ? '_lv0' : '') + '.webp';
 
   $('slots').innerHTML = IDS.map((id) =>
     '<div class="slot" data-id="' + id + '" style="left:' + SLOT_POS[id].cx + 'px;top:' + SLOT_POS[id].top + 'px">' +
@@ -283,15 +299,11 @@
       slot.querySelector('.name').textContent = NAME[id] + ' Lv' + lv;
       const st = bldStage(lv);
       slot.classList.toggle('is-built', st > 0);
+      slot.classList.toggle('is-plot', st === 0);
       const img = slot.querySelector('.bld');
-      if (st) {
-        const src = bldSrc(id, lv);
-        if (img.getAttribute('src') !== src) img.setAttribute('src', src);
-        slot.style.setProperty('--sw', (C.BLD_SCALE[id] * C.BLD_BASE) + 'px');
-      } else if (img.getAttribute('src')) {
-        img.removeAttribute('src');
-        slot.style.removeProperty('--sw');
-      }
+      const src = bldSrc(id, lv);
+      if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+      slot.style.setProperty('--sw', (C.BLD_SCALE[id] * C.BLD_BASE) + 'px');
       const sub = (!b && lv === 0) ? '可建設' : '';
       const subEl = slot.querySelector('.sub');
       subEl.textContent = sub; subEl.hidden = !sub;
@@ -328,8 +340,8 @@
   // 捲動區：插圖、等級、效果、條件。兩個建造位都占用時加上兩個倒數（§6）。
   function scrollHtml(id) {
     const s = state, lv = s.lv[id], max = lv >= C.MAX_LV;
-    let h = '<div class="illust-placeholder"><div class="illust-box"></div><div class="illust-caption">' + NAME[id] + ' 插圖佔位</div></div>';
-    h += '<div class="level-line">' + (max ? 'Lv' + lv + '（第一版上限）' : (lv === 0 ? 'Lv0（未建）' : 'Lv' + lv) + ' → Lv' + (lv + 1)) + '</div>';
+    const illust = '<div class="illust"><img src="' + illustSrc(id, lv) + '" alt=""></div>';
+    const level = '<div class="level-line">' + (max ? 'Lv' + lv + '（第一版上限）' : (lv === 0 ? 'Lv0（未建）' : 'Lv' + lv) + ' → Lv' + (lv + 1)) + '</div>';
     const rows = [];
     if (id === 'town') {
       rows.push(['本級效果', '其他建築上限 Lv' + lv]);
@@ -341,25 +353,28 @@
     } else {
       rows.push(['效果', '<span class="pending">待定</span>']);
     }
-    let t = '<div class="info-table">' + rows.map((r, i) => row(r[0], r[1], i % 2)).join('');
-    if (id === 'storage') t += '<div class="note-row">三種資源各自適用</div>';
-    if (id === 'house') t += '<div class="note-row">人口系統上線後生效</div>';
+    let effects = '<div class="info-table">' + rows.map((r, i) => row(r[0], r[1], i % 2)).join('');
+    if (id === 'storage') effects += '<div class="note-row">三種資源各自適用</div>';
+    if (id === 'house') effects += '<div class="note-row">人口系統上線後生效</div>';
+    let cond = '';
     if (!max) {
       if (id === 'town') {
-        t += '<div class="section-header">升級條件</div>';
+        cond += '<div class="section-header">升級條件</div>';
         TOWN_PREREQ.forEach((p, i) => {
           const okp = s.lv[p] >= lv;
-          t += row(NAME[p], 'Lv' + s.lv[p] + ' ≥ ' + lv + (okp ? '（已達）' : '（未達）'), i % 2, okp ? '' : 'is-short');
+          cond += row(NAME[p], 'Lv' + s.lv[p] + ' ≥ ' + lv + (okp ? '（已達）' : '（未達）'), i % 2, okp ? '' : 'is-short');
         });
-        t += '<div class="note-row">房屋不列入條件</div>';
+        cond += '<div class="note-row">房屋不列入條件</div>';
       } else {
         const okc = lv + 1 <= s.lv.town;
-        t += row(lv === 0 ? '建設條件' : '升級條件', '需主城 Lv' + (lv + 1) + (okc ? '（已達）' : '（未達）'), rows.length % 2, okc ? '' : 'is-short');
+        cond += row(lv === 0 ? '建設條件' : '升級條件', '需主城 Lv' + (lv + 1) + (okc ? '（已達）' : '（未達）'), rows.length % 2, okc ? '' : 'is-short');
       }
     }
-    t += '</div>';
-    h += t;
-    return h;
+    // 畫面高度 ≤640：主城的 4 條前置移到等級下面、插圖和說明上面，一打開就看得到。更高的畫面維持原排法。
+    if (id === 'town' && cond && stage.clientHeight <= 640) {
+      return level + '<div class="info-table">' + cond + '</div>' + illust + effects + '</div>';
+    }
+    return illust + level + effects + cond + '</div>';
   }
 
   // 底部固定：成本（含持有，不足標紅並顯示缺多少）、建造時間、主按鈕。
@@ -521,7 +536,7 @@
         ta.select(); try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
       }
       $('export-msg').className = 'set-msg ' + (ok ? 'is-ok' : 'is-error');
-      $('export-msg').textContent = ok ? '已複製' : '無法自動複製，請長按文字框手動複製';
+      $('export-msg').textContent = ok ? '已複製到剪貼簿' : '無法自動複製，請長按文字框手動複製';
     });
     $('import-ok').addEventListener('click', () => {
       const ok = importStr($('import-text').value);

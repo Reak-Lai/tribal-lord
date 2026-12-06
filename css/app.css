@@ -21,7 +21,7 @@ body { overscroll-behavior: none; }
 .city-viewport {
   position: absolute;
   left: 0; right: 0; top: 0;
-  /* 往下多伸 7px 到原木底板後面：原木上緣（約 6px）是透明的，露出的是地圖而不是舞台底色 */
+  /* 往下多伸 7px 到底部欄後面（底板已整張不透明，這 7px 看不到） */
   bottom: calc(var(--nav-h) - 7px);
   overflow: hidden;
   touch-action: none;
@@ -73,23 +73,15 @@ body { overscroll-behavior: none; }
   align-items: center;
   gap: 10px;
 }
-.slot .shape { position: relative; background: var(--grey-40); border-radius: 3px; }
+.slot .shape { position: relative; overflow: visible; }
+/* 佈局高度維持原本佔位塊的尺寸，名牌才不會因圖變高而下移壓到鄰棟倒數；圖（Lv0 為待建地基）疊在上面 */
 .shape.is-quarry { width: 60px; height: 38px; }
-.shape.is-town { width: 100px; height: 42px; border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 40%, #c4c4c4 0 28%, #d0d0d0 29% 55%, #c8c8c8 56%); }
-.shape.is-storage { width: 72px; height: 24px; border-bottom: 3px solid var(--grey-60); }
-.shape.is-lumber { width: 60px; height: 30px;
-  background: repeating-linear-gradient(to bottom, #b3b3b3 0 8px, #d0d0d0 8px 10px); }
+.shape.is-town { width: 100px; height: 42px; }
+.shape.is-storage { width: 72px; height: 24px; }
+.shape.is-lumber { width: 60px; height: 30px; }
 .shape.is-house { width: 30px; height: 24px; }
-.shape.is-farm { width: 80px; height: 44px;
-  background: repeating-linear-gradient(to bottom, #b3b3b3 0 9px, #d0d0d0 9px 11px); }
-.slot .shape .bld { display: none; }
-.slot.is-built .shape {
-  /* 佈局高度維持灰盒佔位，名牌才不會因圖變高而下移壓到鄰棟倒數 */
-  background: none; border: 0; border-radius: 0;
-  overflow: visible;
-}
-.slot.is-built .shape .bld {
+.shape.is-farm { width: 80px; height: 44px; }
+.slot .shape .bld {
   display: block;
   position: absolute;
   left: 50%;
@@ -125,11 +117,14 @@ body { overscroll-behavior: none; }
 }
 .pill {
   display: inline-flex; align-items: center; gap: 4px;
-  height: 20px; padding: 0 8px; border-radius: 10px;
-  background: var(--grey-70); color: var(--white);
-  font-size: 11px; font-weight: 700; white-space: nowrap;
+  height: 20px; padding: 0;
+  border: solid transparent; border-width: 5px 11px;
+  border-image: url(../art/ui/ui_pill_9slice.webp) 10 22 10 22 fill / 5px 11px 5px 11px stretch;
+  color: #F6E7C6; text-shadow: 0 1px 0 #241607;
+  font-size: 11px; font-weight: 700; line-height: 10px; white-space: nowrap;
 }
-.pill svg, .q-time svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.pill svg, .pill img { flex: none; width: 12px; height: 12px; }
+.pill svg, .q-time svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 
 /* —— 固定 UI —— */
 .hud {
@@ -181,13 +176,23 @@ body { overscroll-behavior: none; }
 .res-item.is-warn { color: #FFC24A; }
 .res-item.is-full { color: #FF8A6B; }
 .res-sheet {
-  position: absolute; left: -64px; right: 0; top: calc(100% + 6px);
-  padding: 10px 36px 10px 12px; border-radius: 10px;
-  background: var(--grey-80); color: var(--white);
+  position: absolute; left: -64px; right: 0; top: calc(100% + 6px); isolation: isolate;
+  padding: 10px 36px 10px 14px;
+  color: #F6E7C6; text-shadow: 0 1px 0 #241607;
+}
+/* 木框獸皮底板（九宮格 40/48/40/48 @2x）與向上的箭頭（72×40 @2x；面板左伸出資源欄 64，所以資源欄中心在面板的 50%+32px） */
+.res-sheet::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  border: solid transparent; border-width: 20px 24px;
+  border-image: url(../art/ui/ui_tooltip_9slice.webp) 40 48 40 48 fill / 20px 24px 20px 24px stretch;
+}
+.res-sheet::after {
+  content: ''; position: absolute; left: calc(50% + 32px); top: -10px; width: 36px; height: 20px; margin-left: -18px;
+  background: url(../art/ui/ui_tooltip_arrow.webp) 0 0 / 100% 100% no-repeat; pointer-events: none;
 }
 .res-sheet-close {
   position: absolute; top: 2px; right: 2px; width: 28px; height: 28px;
-  border: 0; background: none; color: var(--white); font-size: 18px; line-height: 28px; cursor: pointer;
+  border: 0; background: none; color: #F6E7C6; text-shadow: 0 1px 0 #241607; font-size: 18px; line-height: 28px; cursor: pointer;
 }
 .res-sheet-row {
   font-size: 12px; font-weight: 700; line-height: 22px;
@@ -236,14 +241,16 @@ body { overscroll-behavior: none; }
 .queue.is-collapsed .q-panel { display: none; }
 .queue.is-collapsed .q-toggle img { transform: scaleX(-1); }
 .queue.is-collapsed .q-badge {
-  display: block; margin-left: 6px; padding: 4px 8px; border-radius: 10px; pointer-events: auto;
-  background: var(--grey-80); color: var(--white); font-size: 11px; font-weight: 700; white-space: nowrap;
+  display: block; margin-left: 6px; height: 20px; padding: 0; pointer-events: auto;
+  border: solid transparent; border-width: 5px 11px;
+  border-image: url(../art/ui/ui_pill_9slice.webp) 10 22 10 22 fill / 5px 11px 5px 11px stretch;
+  color: #F6E7C6; text-shadow: 0 1px 0 #241607;
+  font-size: 11px; font-weight: 700; line-height: 10px; white-space: nowrap;
 }
 .nav {
   position: absolute; left: 0; right: 0; bottom: 0; height: var(--nav-h);
   display: flex; z-index: 3;
-  /* 原木底緣約 4.5px 是透明，下面補一條與原木底色相近的深褐，避免露出舞台底色（待跟美術確認） */
-  background: url(../art/ui/ui_tabbar_bg.webp) 0 0 / 100% 100% no-repeat, linear-gradient(#2F1B0C, #2F1B0C) 0 100% / 100% 5px no-repeat;
+  background: url(../art/ui/ui_tabbar_bg.webp) 0 0 / 100% 100% no-repeat;
 }
 .nav-tab {
   position: relative; flex: 1; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px;
@@ -306,21 +313,98 @@ body { overscroll-behavior: none; }
 
 /* 設定 */
 .set-body { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; }
-.set-body h3 { font-size: 13px; font-weight: 700; margin-top: 4px; }
+.set-body h3 { font-size: 13px; font-weight: 700; margin-top: 4px; color: #3D2C12; display: flex; align-items: center; }
+.set-body h3::before { content: ''; flex: none; width: 3px; height: 12px; margin-right: 8px; border-radius: 1.5px; background: #8F5A26; }
 .set-body textarea {
   width: 100%; height: 76px; resize: none;
-  border: 1px solid var(--grey-30); border-radius: 6px; padding: 6px 8px;
-  font: 11px/1.4 ui-monospace, monospace; color: var(--grey-90); background: var(--grey-05);
+  border: 0 solid transparent; border-image: url(../art/ui/ui_field_9slice.webp) 28 fill / 14px stretch; border-radius: 0;
+  padding: 8px 10px; background: none;
+  font: 11px/1.4 ui-monospace, monospace; color: #3D2C12;
   user-select: text; -webkit-user-select: text;
 }
+.set-body textarea::placeholder { color: #3E2B14; opacity: 1; font-size: 12px; }
 .set-body .set-btn {
-  height: 36px; border-radius: 8px; background: var(--grey-80); color: var(--white);
-  font-size: 13px; font-weight: 700; cursor: pointer;
+  width: 100%; height: 36px; border-width: 12px 20px;
+  border-image: url(../art/ui/ui_btn_secondary.webp) 24 40 fill / 12px 20px stretch;
+  color: #F6E7C1; text-shadow: 0 1px 0 #241607;
+  font-size: 13px; font-weight: 700; line-height: 1; cursor: pointer;
 }
 .set-msg { font-size: 12px; min-height: 16px; line-height: 1.4; }
-.set-msg.is-error { color: var(--danger); }
-.set-msg.is-ok { color: #2e7d32; }
-.set-ver { margin-top: 16px; font-size: 11px; color: var(--grey-60); font-weight: 400; }
+.set-msg.is-error { color: #B3261E; }
+.set-msg.is-ok { color: #1C541A; }
+.set-ver { margin: 4px 0 0 4px; font-size: 11px; color: #48341C; font-weight: 400; }
+
+/* —— 木頭皮膚（v0.1.8）：建築選單與設定彈窗，尺寸與字色依美術 ui/README「建築選單／設定彈窗皮膚」。九宮格 @2x px，CSS 取一半 —— */
+.stage .popup {
+  width: var(--popup-w); padding: 0 4px; /* 內頁寬 276 = 312 − 2×13.5 框 − 2×4 */
+  border: 14px solid transparent;
+  border-image: url(../art/ui/ui_panel_9slice.webp) 56 fill / 28px stretch;
+  border-radius: 0; background: none; box-shadow: none; overflow: visible;
+}
+/* 標題牌 230×42，上緣超出彈窗上緣 12；右上角關閉鈕圓心距右 20、距上 −6 */
+.stage .popup-title {
+  position: relative; z-index: 1; flex: none; height: 42px; margin: -26px 0 6px; border-bottom: 0;
+  background: url(../art/ui/ui_panel_header.webp) 50% 0 / 230px 42px no-repeat;
+  color: #F6E7C1; text-shadow: 0 1px 0 #241607; font-size: 16px;
+}
+.stage .popup-close {
+  right: -14px; top: -10px; transform: none; width: 32px; height: 32px;
+  background: url(../art/ui/ui_btn_close.webp) 0 0 / 100% 100% no-repeat;
+}
+.stage .popup-close::after { content: ''; position: absolute; inset: -4px; } /* 點擊區 40×40 */
+.stage .popup-close svg { display: none; }
+.stage .tab-bar { height: 36px; background: none; border-bottom: 0; }
+.stage .tab {
+  background: url(../art/ui/ui_menu_tab_inactive.webp) 0 0 / 100% 100% no-repeat;
+  color: #E8DECC; text-shadow: 0 1px 0 #241607;
+}
+.stage .tab.is-active { background-image: url(../art/ui/ui_menu_tab_active.webp); color: #3D2C12; text-shadow: none; }
+.stage .tab.is-active::after { display: none; }
+.stage .tab.is-disabled { color: #E8DECC; font-weight: 700; }
+.stage .popup-scroll { padding: 8px 0 0; }
+.stage .scrollbar-hint { background: rgba(106, 75, 40, .25); }
+.stage .scrollbar-thumb { background: #6A4B28; }
+.stage .scroll-fade { background: linear-gradient(to bottom, rgba(227, 186, 133, 0) 0%, #E3BA85 88%); }
+/* 插圖框 280×144（比內頁寬 2），插圖 268×132 內縮 6，外框蓋在上面 */
+.stage .illust { position: relative; width: 280px; height: var(--illust-h); margin: 0 -2px; }
+.stage .illust img { position: absolute; left: 6px; top: 6px; width: 268px; height: 132px; }
+.stage .illust::after { content: ''; position: absolute; inset: 0; background: url(../art/ui/ui_illust_frame.webp) 0 0 / 100% 100% no-repeat; }
+.stage .level-line { color: #3D2C12; }
+.stage .info-table { border: 1px solid #6A4B28; border-radius: 6px; background: rgba(255, 246, 222, .45); }
+.stage .cost-block .info-table { border: 1px solid #6A4B28; border-radius: 6px; }
+.stage .data-row { background: transparent; color: #3D2C12; }
+.stage .data-row.is-alt { background: rgba(106, 75, 40, .15); }
+.stage .data-row .row-label, .stage .data-row .row-value { color: #3D2C12; }
+.stage .data-row .row-value.is-short, .stage .data-row .row-value .is-short { color: var(--danger); }
+.stage .holding, .stage .data-row .row-value .holding, .stage .cost-row .holding { color: #48341C; }
+.stage .cost-row.is-short .row-value, .stage .cost-row.is-short .holding { color: var(--danger); }
+.stage .section-header { height: 25px; background: #6A4B28; color: #F6E7C1; font-weight: 700; }
+.stage .note-row { background: transparent; color: #48341C; }
+.stage .pending { color: #48341C; }
+.stage .popup-footer { background: none; padding-top: 6px; }
+/* 底部按鈕列不再墊深灰底：按鈕 264×44 置中，上下各留 12 */
+.stage .btn-bar { height: auto; padding: 12px 0; background: none; }
+.stage .main-btn, .stage .set-btn {
+  border-style: solid; border-color: transparent; background: none; display: flex; align-items: center; justify-content: center;
+}
+.stage .main-btn {
+  width: 264px; height: 44px; border-width: 8px 23px;
+  border-image: url(../art/ui/ui_btn_primary.webp) 16 46 fill / 8px 23px stretch;
+  color: #3D2C12; text-shadow: 0 1px 0 rgba(255, 226, 160, .6); font-size: 16px; font-weight: 700; line-height: 1;
+}
+.stage .main-btn.is-disabled {
+  border-image: url(../art/ui/ui_btn_disabled.webp) 16 46 fill / 8px 23px stretch;
+  color: #E8DECC; text-shadow: 0 1px 0 #241607;
+}
+.stage .main-btn:not(.is-disabled):active, .stage .set-btn:active { filter: brightness(.92); transform: translateY(1px); }
+/* 人力分頁只換皮膚（內頁沒有重畫） */
+.stage .labor-body { padding: 8px 0 12px; }
+.stage .labor-banner { background: rgba(106, 75, 40, .15); color: #3D2C12; }
+.stage .labor-hint, .stage .slider-ends { color: #48341C; }
+.stage .labor-assign, .stage .labor-live-output { color: #3D2C12; }
+.stage .slider-track { background: rgba(106, 75, 40, .3); }
+.stage .slider-fill { background: #6A4B28; }
+.stage .slider-thumb { background: #F6E7C1; border-color: #6A4B28; }
 
 /* F4 提示 */
 .toast {
@@ -333,7 +417,8 @@ body { overscroll-behavior: none; }
 /* F1 統一字級：標題 16、分區小標 12、內文與數值 13（數值加粗）、持有量與說明 11 淺色；每列約 24 */
 :root {
   --font: "Noto Sans CJK TC", "Noto Sans CJK", "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif;
-  --illust-h: 72px;
+  --illust-h: 144px;
+  --danger: #B3261E; /* 獸皮底上的缺少紅（美術指定，取代 #c62828） */
 }
 .stage .data-row {
   height: auto; min-height: 24px; padding: 3px 12px; gap: 12px;
